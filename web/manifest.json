@@ -1,0 +1,17 @@
+{
+  "name": "HomeWatch",
+  "short_name": "HomeWatch",
+  "description": "Simple home surveillance viewer over Tailscale.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

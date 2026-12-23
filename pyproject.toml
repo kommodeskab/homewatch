@@ -1,0 +1,9 @@
+[project]
+name = "homewatch"
+version = "0.2.0"
+description = "Simple Windows-native home surveillance web server and webcam publisher."
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.uv]
+package = false

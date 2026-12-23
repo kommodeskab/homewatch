@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HomeWatch" />
+  <title>HomeWatch</title>
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="apple-touch-icon" href="/static/icon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" defer></script>
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="/static/icon.svg" alt="" class="brand-icon" width="28" height="28" />
+      <span class="brand-name">HomeWatch</span>
+    </div>
+    <div class="header-actions">
+      <span id="server-status" class="status-pill status-connecting">Connecting…</span>
+      <button id="refresh-btn" type="button" class="btn btn-icon" aria-label="Refresh cameras">↻</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- Camera Grid View -->
+    <section id="grid-view" aria-label="Cameras">
+      <div id="camera-grid" class="camera-grid"></div>
+
+      <div id="empty-state" class="empty-state hidden">
+        <h2>No cameras streaming yet</h2>
+        <p>Start your webcam in a Windows terminal to begin livestreaming:</p>
+        <pre class="code-hint">uv run camera.py</pre>
+        <p class="empty-note">This page refreshes automatically every 3 seconds.</p>
+      </div>
+    </section>
+
+    <!-- Live Player View -->
+    <section id="player-view" class="player-view hidden" aria-label="Live camera player">
+      <div class="player-topbar">
+        <button id="back-btn" type="button" class="btn btn-secondary">← Cameras</button>
+        <div class="player-title-wrap">
+          <h1 id="player-title" class="player-title">Camera</h1>
+          <span id="stream-badge" class="status-pill status-connecting">Connecting…</span>
+        </div>
+      </div>
+
+      <div class="video-stage">
+        <video id="live-video" autoplay playsinline muted></video>
+        <div id="player-overlay" class="player-overlay">
+          <span id="overlay-text">Connecting to live stream…</span>
+        </div>
+      </div>
+
+      <div class="player-controls">
+        <button id="mute-btn" type="button" class="btn btn-primary">Tap for Audio</button>
+        <button id="snapshot-btn" type="button" class="btn btn-secondary">Snapshot</button>
+        <button id="reconnect-btn" type="button" class="btn btn-secondary">Reconnect</button>
+        <button id="fullscreen-btn" type="button" class="btn btn-secondary">Fullscreen</button>
+      </div>
+
+      <p id="player-note" class="player-note"></p>
+    </section>
+  </main>
+</body>
+</html>
