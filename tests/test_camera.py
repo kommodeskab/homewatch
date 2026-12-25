@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import unittest
 
 from homewatch.camera import (
@@ -17,6 +19,7 @@ from homewatch.devices import (
     parse_dshow_options,
     pick_capture_mode,
 )
+from homewatch.power import ChildProcessJob
 
 MODERN_DSHOW_OUTPUT = """\
 [dshow @ 000001] "Integrated Camera" (video)
@@ -211,6 +214,28 @@ class CameraTests(unittest.TestCase):
         self.assertIn("aac", cmd)
         self.assertIn("hls", cmd)
         self.assertEqual(cmd[-1], "http://127.0.0.1:8080/ingest/test-cam/index.m3u8")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows Job Object test")
+    def test_child_process_job_kills_child_on_close(self) -> None:
+        job = ChildProcessJob()
+        self.assertTrue(job.active)
+        proc = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(30)"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        try:
+            assigned = job.assign(proc)
+            if assigned:
+                job.close()
+                rc = proc.wait(timeout=3.0)
+                self.assertIsNotNone(rc)
+        finally:
+            job.close()
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=2.0)
 
 
 if __name__ == "__main__":

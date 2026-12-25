@@ -21,7 +21,7 @@ from .devices import (
     list_video_modes,
     pick_capture_mode,
 )
-from .power import KeepAwake
+from .power import ChildProcessJob, KeepAwake
 
 DEFAULT_SERVER = "http://127.0.0.1:8080"
 DEFAULT_CAMERA_NAME = "webcam"
@@ -337,6 +337,7 @@ class StreamRunner:
         self._proc: subprocess.Popen[str] | None = None
         self._proc_lock = threading.Lock()
         self._keep_awake = KeepAwake()
+        self._job = ChildProcessJob()
 
     @property
     def is_running(self) -> bool:
@@ -346,6 +347,8 @@ class StreamRunner:
         if self.is_running:
             return
         self._stop_event.clear()
+        if not self._job.active:
+            self._job = ChildProcessJob()
         if self._keep_awake_enabled:
             self._keep_awake.enable()
         self._thread = threading.Thread(target=self._run_loop, name="ffmpeg-runner", daemon=True)
@@ -365,6 +368,7 @@ class StreamRunner:
                 pass
         if self._thread is not None and self._thread is not threading.current_thread():
             self._thread.join(timeout=timeout)
+        self._job.close()
         self._keep_awake.disable()
 
     def _run_loop(self) -> None:
@@ -414,6 +418,7 @@ class StreamRunner:
 
             with self._proc_lock:
                 self._proc = proc
+            self._job.assign(proc)
 
             assert proc.stderr is not None
             for line in proc.stderr:
@@ -635,6 +640,8 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGINT, _handle_sig)
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, _handle_sig)
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, _handle_sig)
 
     runner = StreamRunner(
         cmd,

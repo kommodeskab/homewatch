@@ -21,9 +21,17 @@
       <img src="/static/icon.svg" alt="" class="brand-icon" width="28" height="28" />
       <span class="brand-name">HomeWatch</span>
     </div>
+
+    <nav class="header-tabs" aria-label="Views">
+      <button id="tab-live" type="button" class="tab-btn active">Live</button>
+      <button id="tab-events" type="button" class="tab-btn">Events</button>
+      <button id="tab-settings" type="button" class="tab-btn">Settings</button>
+    </nav>
+
     <div class="header-actions">
+      <button id="arm-btn" type="button" class="btn btn-arm" title="Toggle person detection">Armed</button>
       <span id="server-status" class="status-pill status-connecting">Connecting…</span>
-      <button id="refresh-btn" type="button" class="btn btn-icon" aria-label="Refresh cameras">↻</button>
+      <button id="refresh-btn" type="button" class="btn btn-icon" aria-label="Refresh">↻</button>
     </div>
   </header>
 
@@ -65,6 +73,225 @@
       </div>
 
       <p id="player-note" class="player-note"></p>
+    </section>
+
+    <!-- Events List View -->
+    <section id="events-view" class="hidden" aria-label="Person detection events">
+      <div class="events-toolbar">
+        <div id="storage-summary" class="storage-summary">Loading events…</div>
+        <div class="events-toolbar-actions">
+          <span id="selected-count" class="selected-count hidden"></span>
+          <button id="delete-selected-btn" type="button" class="btn btn-danger hidden">Delete</button>
+          <button id="delete-all-btn" type="button" class="btn btn-danger">Delete all</button>
+          <select id="event-camera-filter" class="filter-select" aria-label="Filter by camera">
+            <option value="">All cameras</option>
+          </select>
+          <button id="test-alert-btn" type="button" class="btn btn-secondary">Test Alert</button>
+        </div>
+      </div>
+
+      <p id="events-note" class="player-note"></p>
+      <div id="detector-banner" class="detector-banner hidden"></div>
+
+      <div id="events-grid" class="camera-grid"></div>
+
+      <div id="events-empty" class="empty-state hidden">
+        <h2>No events recorded yet</h2>
+        <p>When a person appears on camera while Armed, HomeWatch saves the event timespan, up to 2 minutes of video, and periodic snapshots here.</p>
+      </div>
+    </section>
+
+    <!-- Event Detail View -->
+    <section id="event-detail-view" class="player-view hidden" aria-label="Event details">
+      <div class="player-topbar">
+        <button id="event-back-btn" type="button" class="btn btn-secondary">← Events</button>
+        <div class="player-title-wrap">
+          <h1 id="event-title" class="player-title">Event</h1>
+          <span id="event-status-badge" class="status-pill status-live">Completed</span>
+        </div>
+        <div class="event-detail-actions">
+          <a id="event-download-link" class="btn btn-secondary hidden" download>Download Video</a>
+          <button id="event-delete-btn" type="button" class="btn btn-danger">Delete</button>
+        </div>
+      </div>
+
+      <div id="event-meta-grid" class="event-meta-grid"></div>
+
+      <div id="event-video-stage" class="video-stage hidden">
+        <video id="event-video" controls playsinline preload="metadata"></video>
+      </div>
+
+      <h2 class="section-heading">Snapshots</h2>
+      <div id="event-snapshots" class="snapshots-grid"></div>
+    </section>
+
+    <!-- Settings View -->
+    <section id="settings-view" class="hidden" aria-label="Settings">
+      <form id="settings-form" class="settings-form" autocomplete="off">
+        <div class="settings-card">
+          <h2 class="settings-title">Push Notifications (ntfy)</h2>
+          <p class="field-hint">Install the free <strong>ntfy</strong> app on your phone, subscribe to a secret topic name, and enter its full URL below.</p>
+          <label class="checkbox-row">
+            <input id="cfg-ntfy-enabled" type="checkbox" />
+            <span>Enable ntfy push alerts on person detection</span>
+          </label>
+          <div class="form-grid">
+            <label class="form-field form-field-wide">
+              <span>Topic URL</span>
+              <input id="cfg-ntfy-topic" type="text" placeholder="ntfy.sh/your-secret-topic" />
+            </label>
+            <div class="form-field form-field-wide">
+              <label for="cfg-ntfy-token">Access Token <span class="optional-tag">(optional)</span></label>
+              <div class="secret-row">
+                <input id="cfg-ntfy-token" type="password" placeholder="Optional Bearer token" />
+                <button id="clear-ntfy-token" type="button" class="btn btn-secondary hidden">Clear</button>
+              </div>
+              <span id="ntfy-token-hint" class="field-hint"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h2 class="settings-title">Email Summaries (SMTP)</h2>
+          <p class="field-hint">Sends the exact event timespan, Tailscale link, and up to 10 evenly-spaced snapshots when a visit ends. For Gmail, use a Google <strong>App Password</strong>.</p>
+          <label class="checkbox-row">
+            <input id="cfg-email-enabled" type="checkbox" />
+            <span>Enable email summaries</span>
+          </label>
+          <div class="form-grid">
+            <label class="form-field">
+              <span>SMTP Host</span>
+              <input id="cfg-email-host" type="text" placeholder="smtp.gmail.com" />
+            </label>
+            <label class="form-field">
+              <span>SMTP Port</span>
+              <input id="cfg-email-port" type="number" min="1" max="65535" placeholder="587" />
+            </label>
+            <label class="form-field">
+              <span>Username</span>
+              <input id="cfg-email-username" type="text" placeholder="you@gmail.com" />
+            </label>
+            <div class="form-field">
+              <label for="cfg-email-password">Password / App Password</label>
+              <div class="secret-row">
+                <input id="cfg-email-password" type="password" placeholder="Enter app password" />
+                <button id="clear-email-password" type="button" class="btn btn-secondary hidden">Clear</button>
+              </div>
+              <span id="email-password-hint" class="field-hint"></span>
+            </div>
+            <label class="form-field">
+              <span>From Address</span>
+              <input id="cfg-email-from" type="email" placeholder="you@gmail.com" />
+            </label>
+            <label class="form-field">
+              <span>To Address</span>
+              <input id="cfg-email-to" type="email" placeholder="you@gmail.com" />
+            </label>
+            <label class="form-field">
+              <span>Max Attached Images</span>
+              <input id="cfg-email-max-attachments" type="number" min="0" max="50" />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h2 class="settings-title">Storage &amp; Retention</h2>
+          <div class="form-grid">
+            <label class="form-field form-field-wide">
+              <span>Retention Rule</span>
+              <select id="cfg-retention-mode">
+                <option value="size">Disk cap — delete oldest over Max Storage (GB)</option>
+                <option value="age">Time cap — delete everything older than Max Age (days)</option>
+                <option value="both">Both — apply age and disk caps</option>
+                <option value="none">Keep all events until manually deleted</option>
+              </select>
+            </label>
+            <label class="form-field">
+              <span>Max Storage (GB)</span>
+              <input id="cfg-max-storage-gb" type="number" min="0.05" max="10000" step="any" />
+            </label>
+            <label class="form-field">
+              <span>Max Age (days)</span>
+              <input id="cfg-max-age-days" type="number" min="0.1" max="3650" step="any" />
+            </label>
+            <label class="form-field form-field-wide">
+              <span>Events Folder</span>
+              <input id="cfg-events-dir" type="text" placeholder="events" />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h2 class="settings-title">Person Detection &amp; Links</h2>
+          <div class="checkbox-stack">
+            <label class="checkbox-row">
+              <input id="cfg-det-enabled" type="checkbox" />
+              <span>Enable person detection on server</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-det-armed-start" type="checkbox" />
+              <span>Start Armed automatically when server boots</span>
+            </label>
+          </div>
+          <div class="form-grid">
+            <label class="form-field form-field-wide">
+              <span>Public / Tailscale URL <span class="optional-tag">(used in alert links, leave blank for auto)</span></span>
+              <input id="cfg-public-url" type="text" placeholder="http://100.86.118.11:8080" />
+            </label>
+            <label class="form-field">
+              <span>Confidence Threshold (0.05–0.99)</span>
+              <input id="cfg-det-confidence" type="number" min="0.05" max="0.99" step="any" />
+            </label>
+            <label class="form-field">
+              <span>Confirm Detections (frames)</span>
+              <input id="cfg-det-confirm" type="number" min="1" max="20" step="1" />
+            </label>
+            <label class="form-field">
+              <span>Absence Grace Period (seconds)</span>
+              <input id="cfg-det-absence" type="number" min="1" max="300" step="any" />
+            </label>
+            <label class="form-field">
+              <span>Pre-roll Video (seconds)</span>
+              <input id="cfg-det-preroll" type="number" min="0" max="30" step="1" />
+            </label>
+            <label class="form-field">
+              <span>Max Recording Length (seconds)</span>
+              <input id="cfg-det-max-rec" type="number" min="1" max="3600" step="any" />
+            </label>
+            <label class="form-field">
+              <span>Periodic Snapshot Interval (seconds)</span>
+              <input id="cfg-det-periodic" type="number" min="1" max="600" step="any" />
+            </label>
+          </div>
+
+          <details class="advanced-details">
+            <summary>Advanced model settings</summary>
+            <div class="form-grid advanced-grid">
+              <label class="form-field">
+                <span>Backend</span>
+                <select id="cfg-det-backend">
+                  <option value="onnx">onnx (CPU ONNX Runtime — default)</option>
+                  <option value="ultralytics">ultralytics (optional GPU/PyTorch)</option>
+                </select>
+              </label>
+              <label class="form-field">
+                <span>Model Path</span>
+                <input id="cfg-det-model-path" type="text" placeholder="models/yolov8n.onnx" />
+              </label>
+              <label class="form-field form-field-wide">
+                <span>Model Download URL</span>
+                <input id="cfg-det-model-url" type="text" />
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <div class="settings-actions">
+          <button id="settings-save-btn" type="submit" class="btn btn-primary">Save Settings</button>
+          <button id="settings-test-btn" type="button" class="btn btn-secondary">Test Alerts</button>
+          <span id="settings-note" class="settings-note"></span>
+        </div>
+      </form>
     </section>
   </main>
 </body>

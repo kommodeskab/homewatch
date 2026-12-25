@@ -1,0 +1,39 @@
+{
+  "public_url": "",
+  "detection": {
+    "enabled": true,
+    "armed_on_start": true,
+    "backend": "onnx",
+    "model_path": "models/yolov8n.onnx",
+    "model_url": "https://huggingface.co/Kalray/yolov8/resolve/main/yolov8n.onnx",
+    "confidence": 0.45,
+    "confirm_frames": 2,
+    "absence_timeout_seconds": 8.0,
+    "preroll_seconds": 2,
+    "max_recording_seconds": 120.0,
+    "periodic_snapshot_interval_seconds": 15.0
+  },
+  "storage": {
+    "events_dir": "events",
+    "retention_mode": "size",
+    "max_storage_gb": 5.0,
+    "max_age_days": 7.0
+  },
+  "notifications": {
+    "ntfy": {
+      "enabled": false,
+      "topic_url": "",
+      "token": ""
+    },
+    "email": {
+      "enabled": false,
+      "smtp_host": "smtp.gmail.com",
+      "smtp_port": 587,
+      "username": "",
+      "password": "",
+      "from_addr": "",
+      "to_addr": "",
+      "max_attachments": 10
+    }
+  }
+}

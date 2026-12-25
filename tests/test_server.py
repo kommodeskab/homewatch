@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import http.client
 import json
+import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
 
+from homewatch.config import StorageConfig
+from homewatch.events import EventStore
 from homewatch.server import (
     HomeWatchServer,
     StreamStore,
@@ -76,94 +80,96 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(store.list_cameras(), [])
 
     def test_live_http_server_content_length_and_chunked(self) -> None:
-        server = HomeWatchServer(("127.0.0.1", 0))
-        port = server.server_address[1]
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            def request(
-                method: str,
-                path: str,
-                body: bytes | None = None,
-                headers: dict[str, str] | None = None,
-            ) -> tuple[int, str, bytes]:
-                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-                conn.request(method, path, body=body, headers=headers or {})
-                resp = conn.getresponse()
-                data = resp.read()
-                ctype = resp.getheader("Content-Type") or ""
-                conn.close()
-                return resp.status, ctype, data
+        with tempfile.TemporaryDirectory() as tmp:
+            store = EventStore(StorageConfig(events_dir=tmp, retention_mode="none"))
+            server = HomeWatchServer(("127.0.0.1", 0), event_store=store)
+            port = server.server_address[1]
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                def request(
+                    method: str,
+                    path: str,
+                    body: bytes | None = None,
+                    headers: dict[str, str] | None = None,
+                ) -> tuple[int, str, bytes]:
+                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                    conn.request(method, path, body=body, headers=headers or {})
+                    resp = conn.getresponse()
+                    data = resp.read()
+                    ctype = resp.getheader("Content-Type") or ""
+                    conn.close()
+                    return resp.status, ctype, data
 
-            # Root viewer and health check
-            status, _ctype, html = request("GET", "/")
-            self.assertEqual(status, 200)
-            self.assertIn(b"HomeWatch", html)
+                # Root viewer and health check
+                status, _ctype, html = request("GET", "/")
+                self.assertEqual(status, 200)
+                self.assertIn(b"HomeWatch", html)
 
-            status, _ctype, health_raw = request("GET", "/api/health")
-            self.assertEqual(status, 200)
-            self.assertEqual(json.loads(health_raw)["cameras_online"], 0)
+                status, _ctype, health_raw = request("GET", "/api/health")
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(health_raw)["cameras_online"], 0)
 
-            # PUT meta.json with Content-Length
-            meta = json.dumps({"has_audio": False, "quality": "balanced"}).encode()
-            status, _, _ = request("PUT", "/ingest/desk/meta.json", body=meta)
-            self.assertEqual(status, 200)
+                # PUT meta.json with Content-Length
+                meta = json.dumps({"has_audio": False, "quality": "balanced"}).encode()
+                status, _, _ = request("PUT", "/ingest/desk/meta.json", body=meta)
+                self.assertEqual(status, 200)
 
-            # PUT segment using Transfer-Encoding: chunked
-            payload = b"TS_CHUNK_ONE" + b"TS_CHUNK_TWO"
-            chunked_body = (
-                f"{len(b'TS_CHUNK_ONE'):x}\r\n".encode()
-                + b"TS_CHUNK_ONE\r\n"
-                + f"{len(b'TS_CHUNK_TWO'):x}\r\n".encode()
-                + b"TS_CHUNK_TWO\r\n"
-                + b"0\r\n\r\n"
-            )
-            status, _, _ = request(
-                "PUT",
-                "/ingest/desk/seg_00000.ts",
-                body=chunked_body,
-                headers={"Transfer-Encoding": "chunked"},
-            )
-            self.assertEqual(status, 200)
+                # PUT segment using Transfer-Encoding: chunked
+                payload = b"TS_CHUNK_ONE" + b"TS_CHUNK_TWO"
+                chunked_body = (
+                    f"{len(b'TS_CHUNK_ONE'):x}\r\n".encode()
+                    + b"TS_CHUNK_ONE\r\n"
+                    + f"{len(b'TS_CHUNK_TWO'):x}\r\n".encode()
+                    + b"TS_CHUNK_TWO\r\n"
+                    + b"0\r\n\r\n"
+                )
+                status, _, _ = request(
+                    "PUT",
+                    "/ingest/desk/seg_00000.ts",
+                    body=chunked_body,
+                    headers={"Transfer-Encoding": "chunked"},
+                )
+                self.assertEqual(status, 200)
 
-            # PUT playlist with Content-Length
-            playlist = b"#EXTM3U\n#EXTINF:1.0,\nseg_00000.ts\n"
-            status, _, _ = request("PUT", "/ingest/desk/index.m3u8", body=playlist)
-            self.assertEqual(status, 200)
+                # PUT playlist with Content-Length
+                playlist = b"#EXTM3U\n#EXTINF:1.0,\nseg_00000.ts\n"
+                status, _, _ = request("PUT", "/ingest/desk/index.m3u8", body=playlist)
+                self.assertEqual(status, 200)
 
-            # Verify camera listing and stream playback
-            status, _, cams_raw = request("GET", "/api/cameras")
-            self.assertEqual(status, 200)
-            cams = json.loads(cams_raw)["cameras"]
-            self.assertEqual(len(cams), 1)
-            self.assertEqual(cams[0]["name"], "desk")
-            self.assertFalse(cams[0]["has_audio"])
+                # Verify camera listing and stream playback
+                status, _, cams_raw = request("GET", "/api/cameras")
+                self.assertEqual(status, 200)
+                cams = json.loads(cams_raw)["cameras"]
+                self.assertEqual(len(cams), 1)
+                self.assertEqual(cams[0]["name"], "desk")
+                self.assertFalse(cams[0]["has_audio"])
 
-            status, ctype, seg_data = request("GET", "/streams/desk/seg_00000.ts")
-            self.assertEqual(status, 200)
-            self.assertEqual(ctype, "video/mp2t")
-            self.assertEqual(seg_data, payload)
+                status, ctype, seg_data = request("GET", "/streams/desk/seg_00000.ts")
+                self.assertEqual(status, 200)
+                self.assertEqual(ctype, "video/mp2t")
+                self.assertEqual(seg_data, payload)
 
-            status, ctype, m3u8_data = request("GET", "/streams/desk/index.m3u8")
-            self.assertEqual(status, 200)
-            self.assertEqual(ctype, "application/vnd.apple.mpegurl")
-            self.assertIn(b"seg_00000.ts", m3u8_data)
+                status, ctype, m3u8_data = request("GET", "/streams/desk/index.m3u8")
+                self.assertEqual(status, 200)
+                self.assertEqual(ctype, "application/vnd.apple.mpegurl")
+                self.assertIn(b"seg_00000.ts", m3u8_data)
 
-            # DELETE single segment
-            status, _, _ = request("DELETE", "/ingest/desk/seg_00000.ts")
-            self.assertEqual(status, 204)
-            status, _, _ = request("GET", "/streams/desk/seg_00000.ts")
-            self.assertEqual(status, 404)
+                # DELETE single segment
+                status, _, _ = request("DELETE", "/ingest/desk/seg_00000.ts")
+                self.assertEqual(status, 204)
+                status, _, _ = request("GET", "/streams/desk/seg_00000.ts")
+                self.assertEqual(status, 404)
 
-            # DELETE camera
-            status, _, _ = request("DELETE", "/ingest/desk")
-            self.assertEqual(status, 204)
-            status, _, cams_raw = request("GET", "/api/cameras")
-            self.assertEqual(json.loads(cams_raw)["cameras"], [])
-        finally:
-            server.shutdown()
-            server.server_close()
-            thread.join(timeout=2)
+                # DELETE camera
+                status, _, _ = request("DELETE", "/ingest/desk")
+                self.assertEqual(status, 204)
+                status, _, cams_raw = request("GET", "/api/cameras")
+                self.assertEqual(json.loads(cams_raw)["cameras"], [])
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=2)
 
 
 if __name__ == "__main__":

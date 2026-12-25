@@ -1,9 +1,13 @@
 [project]
 name = "homewatch"
-version = "0.2.0"
-description = "Simple Windows-native home surveillance web server and webcam publisher."
+version = "0.3.0"
+description = "Simple Windows-native home surveillance web server with person detection, event recording, and notifications."
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "numpy>=2.0.0",
+    "onnxruntime>=1.20.0",
+    "pillow>=11.0.0",
+]
 
 [tool.uv]
 package = false
